@@ -1,7 +1,8 @@
 """Tiny key-value store.
 
-Production (Render free plan has no disk): Postgres via DATABASE_URL, e.g. a free Supabase
-project. Use Supabase's *session pooler* connection string (IPv4). Local dev / no DATABASE_URL:
+Production (Render free plan has no disk): Postgres via DATABASE_URL, the Render Postgres
+database's *Internal Database URL* (since 2026-12-01; Supabase's session pooler string works
+too). Local dev / no DATABASE_URL:
 a SQLite file, which on Render free is wiped on every restart (the status page warns about it).
 
 Everything the app must remember lives here: the Tesla refresh token (single-use, rotates),
@@ -49,7 +50,7 @@ class Store:
             try:
                 await self._ensure_table()
             except Exception as e:  # keep the app up so the owner page can say what's wrong
-                self.error = f"Can't reach the database ({e.__class__.__name__}). If it's Supabase, it may be paused."
+                self.error = f"Can't reach the database ({e.__class__.__name__}). Check DATABASE_URL in Render, and that the database isn't expired or paused."
         else:
             path = os.environ.get("SQLITE_PATH", "bem.sqlite3")
             self._sqlite = sqlite3.connect(path, check_same_thread=False)
@@ -160,7 +161,7 @@ class Store:
             return cur.rowcount == 1
 
     async def ping(self) -> None:
-        """Touch the database (keeps a free Supabase project from pausing)."""
+        """Touch the database (keeps a free Supabase project from pausing, if one is used)."""
         if self.kind == "postgres":
             assert self._pool is not None
             async with await self._pg() as conn:

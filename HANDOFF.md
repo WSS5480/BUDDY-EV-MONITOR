@@ -8,7 +8,8 @@ Update this file **in the same commit as every change**: change log, decisions, 
 ## How Steve works (his rules)
 - Terse, informal, often voice. Lead with the result; short, practical, with the reason.
 - End every reply with the links: app, Render dashboard, GitHub repo.
-- **Free plan only** for now (Render free + Supabase free). Nothing paid without his yes.
+- **Free plan only** for now (Render free web service + Render free Postgres). Nothing paid
+  without his yes.
 - He enters every secret himself in Render. Never ask for, read or type his Tesla client secret,
   tokens or passwords. Give exact env var names, each in its own copy box, no stray spaces.
 - Three roles every session: coder, first reviewer, second reviewer. At the first sign of
@@ -32,7 +33,8 @@ Update this file **in the same commit as every change**: change log, decisions, 
     the P-256 virtual key (created on first run, stored in the DB), partner registration, vehicle
     data and commands via `tesla-fleet-api` (signs commands itself when the car requires the
     Vehicle Command protocol, else plain REST; checked with fleet_status, cached a week).
-  - `app/store.py` — key-value table `bem_kv` in Postgres (DATABASE_URL) or a SQLite file when no
+  - `app/store.py` — key-value table `bem_kv` in Postgres (DATABASE_URL, Render Postgres since
+    2026-12-01) or a SQLite file when no
     DATABASE_URL (local only; on Render free that's wiped on restart).
   - `app/pages.py` — owner pages (sign-in, setup checklist, car tiles that drill down,
     security buttons).
@@ -60,7 +62,8 @@ are logged as "Open-the-car command" warnings). No tool needs an approval step.
 
 ## Settings (Render → Environment)
 `TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`, `OWNER_PASSWORD` (12+ chars; shorter = sign-in
-refused), `DATABASE_URL` (Supabase session pooler string), `SECRET_KEY` (Render Generate). If
+refused), `DATABASE_URL` (Internal Database URL of buddy-ev-monitor-db; same Render region, so
+no SSL settings needed), `SECRET_KEY` (Render Generate). If
 SECRET_KEY changes, saved data can't be read: put the old one back, or use "Make a new car key"
 on the owner page and then Register, sign in with Tesla and pair the car again. Optional: `TESLA_VIN` (pick a car), `TESLA_REGION` (na default), `APP_URL`
 (defaults to Render's RENDER_EXTERNAL_URL).
@@ -80,19 +83,23 @@ payment method and a billing limit above $0 (default $0 disables the app).
   and VIN lookup with no TESLA_VIN). `python tests/test_library_api.py` checks every Tesla library
   call the app makes against the real installed tesla-fleet-api (method exists, arguments fit).
   Run all three before every push.
-- Ship: push `main`; Render auto-deploys. Service buddy-ev-monitor (srv-dbsvma7f3r2c73bh1q8g),
-  MY APPS workspace, free plan, https://buddy-ev-monitor-gk37.onrender.com (created 2026-11-15
-  via the Render API, so render.yaml isn't applied: health check path and SECRET_KEY generate
-  are set by hand in the dashboard if wanted). MY APPS is at the hobby 25-service limit.
+- Ship: push `main`; Render auto-deploys. Since 2026-12-01 the app lives in Render's **Karaoke**
+  workspace (tea-dauur2p7lnhs73a29utg), Ohio, free plan: web service buddy-ev-monitor and free
+  Postgres buddy-ev-monitor-db (dpg-dc7gfl2fngtc738p0u40-a). MY APPS is at the hobby 25-service
+  limit, so nothing new fits there. The Karaoke app in that workspace is not touched.
+  Created via the Render API, so render.yaml isn't applied (health check path and SECRET_KEY
+  generate are set by hand in the dashboard). The first service (srv-dbsvma7f3r2c73bh1q8g,
+  buddy-ev-monitor-gk37.onrender.com, MY APPS) was deleted from Render by 2026-12-01.
 
 ## Free-plan limits
 - Sleeps after 15 min idle; first request takes about a minute (Claude may need a retry).
   Claude's "Add custom connector" check fails if the service is asleep: open the app URL, wait
   for it to load, then add the connector again.
-- No background jobs (no alerts). Supabase free pauses after ~7 days without use: restore it
-  in Supabase; the owner page says "Can't reach the database" meanwhile. Paused past 90 days =
-  data gone (sign in to Tesla and pair the car again). Tesla refresh tokens also lapse after
-  ~3 months unused. A keep-alive that hits `/healthz?db=1` every few days avoids both pauses.
+- No background jobs (no alerts). Render's free Postgres **expires 30 days after creation**:
+  buddy-ev-monitor-db expires **2026-12-31**, then Render gives a short grace period to upgrade
+  (~$6/mo basic) before deleting it. When it goes, the Tesla sign-in and car key go with it (sign
+  in to Tesla and pair the car again on a new database). Render allows one free Postgres per
+  workspace. Tesla refresh tokens also lapse after ~3 months unused.
 
 ## Decisions
 - 2026-11-15 — Rebuilt in Python, not the old Node: `tesla-fleet-api` signs vehicle commands
@@ -129,6 +136,13 @@ payment method and a billing limit above $0 (default $0 disables the app).
   free sleeps). Reason: first and second reviews.
 - 2026-11-15 — Car status on the web page loads only when he taps "Check car". Reason: each
   read costs Tesla API money; don't wake or poll on page load.
+
+- 2026-12-01 — Storage moved from Supabase to a free Render Postgres in the Karaoke workspace,
+  and the web service rebuilt there. Reason: Steve asked to move the database to Render and chose
+  the free plan; the Supabase project was paused for a free-plan slot, and the first Render
+  service had been deleted. MY APPS was full (25-service hobby limit), so Karaoke workspace.
+  Old data not copied: the Tesla tokens and car key were encrypted with the deleted service's
+  SECRET_KEY, and the connector logins were tied to the old address, so a fresh setup is needed.
 
 ## Change log
 - 2026-11-15 — Moved Tesla monitor code out of Karaoke with history; rewrote as Python MCP
@@ -178,8 +192,13 @@ payment method and a billing limit above $0 (default $0 disables the app).
   the /approve page removed; connector instructions and smoke test updated.
   Independent review passed with no blockers; two stale "approval" comments tidied after it.
 
+- 2026-12-01 — Moved to Render Postgres (free, Karaoke workspace, expires 2026-12-31) and a new
+  free web service; store.py notes and the "can't reach the database" message no longer assume
+  Supabase; README setup says to use the Internal Database URL.
+
 ## Recovery
-- Locked out of sign-in on a new device with no signed-in device left: in Supabase SQL editor,
+- Locked out of sign-in on a new device with no signed-in device left: connect to
+  buddy-ev-monitor-db (Render page → Connect → PSQL command) and run
   `DELETE FROM bem_kv WHERE k LIKE 'web:fails%';` then sign in.
 
 ## Open items
@@ -190,7 +209,10 @@ payment method and a billing limit above $0 (default $0 disables the app).
   VIN would be faster; not done yet.
 - Two instances overlapping during a deploy each have their own refresh lock; Tesla's 24 h grace
   on the old refresh token covers the rare clash.
-- Render settings filled by Steve; DATABASE_URL = Supabase Session pooler string.
+- Render settings filled by Steve; DATABASE_URL = Render Internal Database URL.
+- Free database expires 2026-12-31: decide before then (upgrade ~$6/mo, or new free DB + re-pair).
+- Old Supabase project buddy-ev-monitor (paused since 2026-11-17) is no longer used; Steve decides
+  whether to delete it. Its data can't be read without the old SECRET_KEY anyway.
 - Old Tesla public key in Karaoke history is unused now (the app makes a new key).
 - Read works on the real car. Commands not yet tested on the car (don't test unlock/open without
   Steve asking).
