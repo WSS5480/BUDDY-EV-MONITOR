@@ -84,8 +84,9 @@ payment method and a billing limit above $0 (default $0 disables the app).
   call the app makes against the real installed tesla-fleet-api (method exists, arguments fit).
   Run all three before every push.
 - Ship: push `main`; Render auto-deploys. Since 2026-12-01 the app lives in Render's **Karaoke**
-  workspace (tea-dauur2p7lnhs73a29utg), Ohio, free plan: web service buddy-ev-monitor and free
-  Postgres buddy-ev-monitor-db (dpg-dc7gfl2fngtc738p0u40-a). MY APPS is at the hobby 25-service
+  workspace (tea-dauur2p7lnhs73a29utg), Ohio, free plan: web service buddy-ev-monitor
+  (srv-dc7ghd0n74is73cam9qg, https://buddy-ev-monitor-rcpz.onrender.com) and free Postgres
+  buddy-ev-monitor-db (dpg-dc7gfl2fngtc738p0u40-a). PYTHON_VERSION=3.13.0 set on the service. MY APPS is at the hobby 25-service
   limit, so nothing new fits there. The Karaoke app in that workspace is not touched.
   Created via the Render API, so render.yaml isn't applied (health check path and SECRET_KEY
   generate are set by hand in the dashboard). The first service (srv-dbsvma7f3r2c73bh1q8g,
@@ -210,6 +211,9 @@ payment method and a billing limit above $0 (default $0 disables the app).
 - Two instances overlapping during a deploy each have their own refresh lock; Tesla's 24 h grace
   on the old refresh token covers the rare clash.
 - Render settings filled by Steve; DATABASE_URL = Render Internal Database URL.
+- New address means Steve redoes setup: Tesla developer app allowed origin + redirect URI
+  (`https://buddy-ev-monitor-rcpz.onrender.com/auth/callback`), Register, Sign in with Tesla,
+  Add key to car, and re-add the Claude connector at `/mcp`. Pending as of 2026-12-01.
 - Free database expires 2026-12-31: decide before then (upgrade ~$6/mo, or new free DB + re-pair).
 - Old Supabase project buddy-ev-monitor (paused since 2026-11-17) is no longer used; Steve decides
   whether to delete it. Its data can't be read without the old SECRET_KEY anyway.
